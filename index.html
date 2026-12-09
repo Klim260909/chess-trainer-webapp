@@ -3,282 +3,165 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Шахматный тренажёр</title>
+<title>Шахматные дебюты</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script>
-// Каждый уровень: глава, позиция (FEN), задание, правильные ходы (SAN),
-// объяснение правильного хода, подсказка и разбор, почему другой ход хуже.
-const HAND = [
-{ chapter: "Открытые дебюты: Итальянская партия", title: "Атака на f7",
-  fen: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
-  task: "Разверните слона так, чтобы он сразу нацелился на слабый пункт f7.",
-  answers: ["Bc4"],
-  explain: "Слон c4 бьёт по f7 — пункту, который защищает только король. Это основа Итальянской партии.",
-  hint: "Ищите диагональ, ведущую к f7.",
-  why: "в этом дебюте белые стремятся быстро развить фигуры с давлением на f7, а выбранный ход этого не делает." },
-{ chapter: "Открытые дебюты: Испанская партия", title: "Давление на защитника e5",
-  fen: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
-  task: "Атакуйте коня, который защищает пешку e5.",
-  answers: ["Bb5"],
-  explain: "Слон b5 связывает коня c6 косвенной угрозой: если конь уйдёт, пешка e5 станет слабой. Так начинается Испанская партия.",
-  hint: "Конь c6 — единственный защитник e5. Нападите на него.",
-  why: "ход не создаёт давления на коня c6, поэтому пешка e5 остаётся надёжно защищённой." },
-{ chapter: "Открытые дебюты: Шотландская партия", title: "Сразу в центр",
-  fen: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
-  task: "Немедленно вскройте центр пешечным ходом.",
-  answers: ["d4"],
-  explain: "d4 атакует e5 и открывает линии для слона c1 и ферзя. Белые захватывают центр.",
-  hint: "Какая пешка нападает на e5?",
-  why: "этот ход не меняет пешечную структуру в центре, а задача — вскрыть его сразу." },
-{ chapter: "Открытые дебюты: защита двух коней", title: "Удар конём по f7",
-  fen: "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
-  task: "Нападите второй фигурой на f7, усиливая давление слона.",
-  answers: ["Ng5"],
-  explain: "После Ng5 на f7 нападают конь и слон, а защищает только король. Чёрным придётся точно защищаться (обычно 4...d5).",
-  hint: "Конь f3 может прыгнуть ближе к f7.",
-  why: "f7 атакует только слон, этого мало — нужна вторая фигура." },
-{ chapter: "Ошибки в дебюте", title: "Защита от «детского мата»",
-  fen: "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3",
-  task: "Белые грозят Qxf7#. Защититесь и отгоните ферзя.",
-  answers: ["g6", "Qe7"],
-  explain: "g6 перекрывает ферзю путь к f7 и нападает на него. Ферзь вынужден отступить, а чёрные выигрывают темп.",
-  hint: "Угроза идёт по диагонали h5–f7. Можно её перекрыть.",
-  why: "после этого хода белые ставят мат Qxf7# либо выигрывают материал." },
-{ chapter: "Полуоткрытые дебюты: Сицилианская защита", title: "Асимметричный ответ",
-  fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
-  task: "Ответьте на 1.e4 фланговой пешкой, борясь за пункт d4.",
-  answers: ["c5"],
-  explain: "1...c5 контролирует d4 и создаёт несимметричную позицию с обоюдными шансами — Сицилианская защита.",
-  hint: "Пешка должна бить по d4, но не стоять в центре.",
-  why: "задание — фланговый ответ, контролирующий d4; выбранный ход этого не делает." },
-{ chapter: "Полуоткрытые дебюты: Французская защита", title: "Удар по центру",
-  fen: "rnbqkbnr/pppp1ppp/4p3/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq d3 0 2",
-  task: "Подготовка сделана ходом e6. Теперь атакуйте пешку e4.",
-  answers: ["d5"],
-  explain: "d5 при поддержке e6 бросает вызов центру белых. Это главная идея Французской защиты.",
-  hint: "Пешка e6 уже поддерживает поле d5.",
-  why: "белые спокойно сохраняют пешечный центр e4–d4 и получают перевес в пространстве." },
-{ chapter: "Закрытые дебюты: Ферзевый гамбит", title: "Подрыв d5",
-  fen: "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq d6 0 2",
-  task: "Предложите пешку, чтобы отвлечь пешку d5 из центра.",
-  answers: ["c4"],
-  explain: "2.c4 — Ферзевый гамбит. Если чёрные возьмут, белые получат центр пешкой e4 и обычно вернут пешку.",
-  hint: "Фланговая пешка может напасть на d5.",
-  why: "без давления на d5 чёрные спокойно удерживают центр." },
-{ chapter: "Ловушки: Ферзевый гамбит", title: "Не попадитесь на «слонову ловушку»",
-  fen: "r1bqkb1r/pppn1ppp/5n2/3N2B1/3P4/8/PP2PPPP/R2QKBNR b KQkq - 0 6",
-  task: "Белые взяли пешку конём d5, рассчитывая на связку коня f6. Накажите их.",
-  answers: ["Nxd5"],
-  explain: "6...Nxd5! Если 7.Bxd8, то 7...Bb4+ 8.Qd2 Bxd2+ 9.Kxd2 Kxd8 — чёрные остаются с лишней фигурой.",
-  hint: "Связка коня f6 только кажущаяся: проверьте, что будет после взятия ферзя.",
-  why: "белые остаются с лишней пешкой, а ловушка не срабатывает." }
-];
-
-// ===== Генератор уровней из дебютных линий =====
-// Формат строки: [глава, название, "ходы через пробел (SAN)", "идея варианта"]
-// Чтобы добавить свой дебют, допишите строку в OPENINGS.
-const O = "Открытые дебюты", S = "Полуоткрытые дебюты", Z = "Закрытые и полузакрытые дебюты", F = "Фланговые дебюты";
-const OPENINGS = [
-[O,"Итальянская партия, спокойная система","e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O Re1 a6 Bb3 Ba7","Белые медленно готовят d3 и сохраняют слона b3 на диагонали a2–g8."],
-[O,"Итальянская партия, атака Мёллера","e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Nc3 Nxe4 O-O Bxc3 d5 Bf6 Re1 Ne7 Rxe4 d6","Белые жертвуют пешку ради быстрого развития и открытых линий."],
-[O,"Гамбит Эванса","e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O d6 cxd4 Bb6","Жертвой пешки белые получают сильный центр и темп."],
-[O,"Защита двух коней","e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ c6 dxc6 bxc6 Be2 h6 Nf3 e4 Ne5 Bd6","Чёрные отдают пешку за инициативу и развитие."],
-[O,"Испанская партия, закрытый вариант","e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Na5 Bc2 c5 d4 Qc7","Белые создают центр с c3–d4, а чёрные борются за него ходом c5."],
-[O,"Испанская партия, берлинская защита","e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Nxe4 d4 Nd6 Bxc6 dxc6 dxe5 Nf5 Qxd8+ Kxd8","Ранний размен ферзей ведёт к устойчивому эндшпилю с двумя слонами у чёрных."],
-[O,"Испанская партия, вариант с разменом","e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O f6 d4 exd4 Nxd4 c5 Nb3 Qxd1 Rxd1 Bg4","Белые меняют слона на коня, чтобы получить лучшую пешечную структуру на ферзевом фланге."],
-[O,"Шотландская партия","e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nxc6 bxc6 e5 Qe7 Qe2 Nd5 c4 Ba6","Белые сразу вскрывают центр и получают пространство."],
-[O,"Русская партия","e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Be7 O-O Nc6 Re1 Bg4","Симметричная и надёжная система; чёрные уравнивают игру."],
-[O,"Защита Филидора","e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O","Чёрные держат пешку e5 компактной, жертвуя активностью."],
-[O,"Венская партия, гамбит","e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 Nf3 Be7 d4 O-O Bd3 f5","Белые стремятся к инициативе в центре, чёрные отвечают контрударом f5."],
-[O,"Королевский гамбит","e4 e5 f4 exf4 Nf3 g5 h4 g4 Ne5 Nf6 Bc4 d5 exd5 Bd6","Острая игра: чёрные принимают жертву пешки, белые атакуют по линии f, а чёрные защищаются выпадом g5–g4."],
-[O,"Датский гамбит","e4 e5 d4 exd4 c3 dxc3 Bc4 cxb2 Bxb2 d5 Bxd5 Nf6 Bxf7+ Kxf7 Qxd8 Bb4+","Белые жертвуют две пешки ради развития и атаки по диагоналям."],
-[S,"Сицилианская защита, Найдорф","e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be6 f3 Be7 Qd2 O-O O-O-O Nbd7","Ход a6 готовит b5, а белые идут в атаку на королевском фланге."],
-[S,"Сицилианская защита, дракон","e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Be3 Bg7 f3 O-O Qd2 Nc6 Bc4 Bd7 O-O-O Rc8","Чёрный слон на g7 давит по большой диагонали; стороны атакуют на разных флангах."],
-[S,"Сицилианская защита, Свешников","e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5 Ndb5 d6 Bg5 a6 Na3 b5 Nd5 Be7","Чёрные принимают слабость d6 ради активной игры фигур."],
-[S,"Сицилианская защита, Схевенинген","e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nf6 Nc3 d6 Be2 Be7 O-O O-O f4 Nc6 Be3 Bd7","Чёрные строят компактную структуру пешек e6–d6 и ждут момента для контрудара."],
-[S,"Сицилианская защита, Алапин","e4 c5 c3 Nf6 e5 Nd5 d4 cxd4 Nf3 Nc6 cxd4 d6 Bc4 Nb6 Bb5 dxe5 Nxe5 Bd7","Белые избегают сложной теории и сразу занимают центр."],
-[S,"Французская защита, Винавер","e4 e6 d4 d5 Nc3 Bb4 e5 c5 a3 Bxc3+ bxc3 Ne7 Qg4 Qc7 Qxg7 Rg8 Qxh7 cxd4 Ne2 Nbc6","Чёрные отдают слона за коня, белые получают пару слонов, но их пешки ослаблены."],
-[S,"Французская защита, классический вариант","e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7 f4 O-O Nf3 c5","Белые получают пространство, чёрные атакуют их цепь пешек ходом c5."],
-[S,"Французская защита, Тарраш","e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4 f6","Белые избегают связки Bb4, а чёрные борются с пешкой e5."],
-[S,"Защита Каро — Канн, классический вариант","e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3 Bxd3 Qxd3 e6","Чёрные выводят слона за пешечную цепь и затем ставят e6."],
-[S,"Защита Каро — Канн, вариант с e5","e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 c5 Be3 cxd4 Nxd4 Nc6","Чёрные выводят слона до e6 и атакуют цепь белых ходом c5."],
-[S,"Скандинавская защита","e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5 Bd2 e6 Qe2 Bb4","Чёрные рано выводят ферзя, но получают спокойную структуру."],
-[S,"Защита Пирца","e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7 Be2 O-O O-O c6 a4 Nbd7","Чёрные позволяют белым взять центр, чтобы потом атаковать его фигурами."],
-[S,"Защита Алёхина","e4 Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2 e6 O-O Be7 h3 Bh5 c4 Nb6","Белые гонят коня и получают пространство, чёрные атакуют центр."],
-[S,"Современная защита","e4 g6 d4 Bg7 Nc3 d6 Be3 a6 Qd2 b5 f3 Nd7","Чёрные ждут и готовят атаку на ферзевом фланге."],
-[Z,"Ферзевый гамбит, ортодоксальная защита","d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 Nbd7 Rc1 c6 Bd3 dxc4 Bxc4 Nd5","Классическая защита; разменом коня чёрные освобождают позицию."],
-[Z,"Ферзевый гамбит, система Тартаковера","d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6 Bh4 b6 cxd5 Nxd5 Bxe7 Qxe7 Nxd5 exd5 Rc1 Be6","Чёрные разменивают фигуры и получают надёжную позицию."],
-[Z,"Ферзевый гамбит, вариант с разменом","d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 c6 Bd3 Nbd7 Qc2 O-O Nf3 Re8","Белые планируют меньшинственную атаку b4–b5."],
-[Z,"Принятый ферзевый гамбит","d4 d5 c4 dxc4 Nf3 Nf6 e3 e6 Bxc4 c5 O-O a6 Qe2 b5 Bb3 Bb7 Rd1 Nbd7","Чёрные берут пешку, а затем отдают её за развитие."],
-[Z,"Славянская защита","d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4 O-O Nbd7","Чёрные поддерживают d5 пешкой c6 и выводят слона до e6."],
-[Z,"Полуславянская защита, Меран","d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 e3 Nbd7 Bd3 dxc4 Bxc4 b5 Bd3 a6 e4 c5 e5 cxd4 Nxb5 axb5","Острая теория: белые жертвуют коня ради атаки и открытых линий."],
-[Z,"Староиндийская защита, классическая система", "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7 Ne1 Nd7 Be3 f5","Чёрные идут в атаку на королевском фланге, белые — на ферзевом."],
-[Z,"Защита Нимцовича, вариант Рубинштейна","d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6 a3 Bxc3 bxc3 dxc4 Bxc4 Qc7","Чёрные отдают слона ради сдвоенных пешек белых."],
-[Z,"Ферзевоиндийская защита","d4 Nf6 c4 e6 Nf3 b6 g3 Ba6 b3 Bb4+ Bd2 Be7 Bg2 c6 Bc3 d5 Ne5 Nfd7","Чёрные контролируют e4 слоном b7 или a6."],
-[Z,"Защита Грюнфельда, вариант с разменом","d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Bc4 c5 Ne2 Nc6 Be3 O-O O-O Bg4","Белые строят мощный центр, чёрные атакуют его с флангов."],
-[Z,"Каталонское начало","d4 Nf6 c4 e6 g3 d5 Bg2 Be7 Nf3 O-O O-O dxc4 Qc2 a6 Qxc4 b5 Qc2 Bb7","Слон на g2 давит на ферзевый фланг чёрных."],
-[Z,"Система Лондон","d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 e6 Ngf3 Bd6 Bg3 O-O Bd3 b6","Простая и надёжная схема развития без подробной теории."],
-[Z,"Голландская защита, стенка","d4 f5 g3 Nf6 Bg2 e6 Nf3 Be7 O-O O-O c4 d5 Nc3 c6 Qc2 Qe8","Чёрные строят «стену» из пешек f5–e6–d5 и контролируют e4."],
-[Z,"Защита Бенони","d4 Nf6 c4 c5 d5 e6 Nc3 exd5 cxd5 d6 e4 g6 Nf3 Bg7 Be2 O-O O-O Re8","Чёрные получают контригру на ферзевом фланге."],
-[Z,"Гамбит Бенко","d4 Nf6 c4 c5 d5 b5 cxb5 a6 bxa6 Bxa6 Nc3 d6 e4 Bxf1 Kxf1 g6 g3 Bg7 Kg2 O-O","Чёрные жертвуют пешку за давление по линиям a и b."],
-[Z,"Атака Тромповского","d4 Nf6 Bg5 Ne4 Bf4 c5 f3 Qa5+ c3 Nf6 d5 Qb6 Qc1 e6 e4 exd5","Белые рано выводят слона и избегают основной теории."],
-[F,"Английское начало, симметричный вариант","c4 e5 Nc3 Nf6 Nf3 Nc6 g3 d5 cxd5 Nxd5 Bg2 Nb6 O-O Be7 a3 O-O","Белые давят на центр с фланга и сохраняют гибкость."],
-[F,"Английское начало, симметричный вариант с c5","c4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 Nf3 e6 O-O Nge7 d3 O-O","Обе стороны развивают фигуры по схеме фианкетто."],
-[F,"Начало Рети","Nf3 d5 g3 Nf6 Bg2 e6 O-O Be7 d3 O-O Nbd2 c5 e4 Nc6","Белые не спешат занимать центр пешками, а контролируют его фигурами."],
-[F,"Староиндийская атака","Nf3 d5 g3 c5 Bg2 Nc6 O-O e5 d3 Nf6 Nbd2 Be7 e4 O-O","Универсальная система: белые строят позицию независимо от ответа."],
-[F,"Дебют Бёрда","f4 d5 Nf3 Nf6 e3 g6 Be2 Bg7 O-O O-O d3 c5 Qe1 Nc6","Белые контролируют e5 и готовят атаку на королевском фланге."],
-[F,"Дебют Ларсена","b3 e5 Bb2 Nc6 e3 d5 Bb5 Bd6 f4","Слон b2 давит по диагонали на e5."]
-];
-
-function buildLevels(lines, cap){
-  const R = {p:'пешка', n:'конь', b:'слон', r:'ладья', q:'ферзь', k:'король'};
-  const key = f => f.split(' ').slice(0, 4).join(' ');
-  const seen = new Set(HAND.map(l => key(l.fen)));
-  const groups = [];
-  for (const [chapter, name, moves, idea] of lines) {
-    const g = new Chess(), cands = [], seq = moves.split(' ');
-    for (let i = 0; i < seq.length; i++) {
-      const fen = g.fen(), m = g.move(seq[i]);
-      if (!m) { console.warn('Недопустимый ход в линии', name, seq[i], i); break; }
-      if (i >= 2 && !seen.has(key(fen))) cands.push({fen, m});
-    }
-    const K = 6, n = cands.length;
-    const pick = n <= K ? cands : Array.from({length: K}, (_, j) => cands[Math.round(j * (n - 1) / (K - 1))]);
-    pick.forEach(c => seen.add(key(c.fen)));
-    groups.push(pick.map(({fen, m}) => ({
-      chapter, title: name, fen,
-      task: `Вариант «${name}». Найдите основной ход по теории.`,
-      answers: [m.san],
-      explain: `${m.san} — основной ход варианта «${name}». ${idea}`,
-      hint: m.san.startsWith('O-O') ? 'Здесь уместна рокировка.' : `Ходит ${R[m.piece]}.`,
-      why: `основной план варианта «${name}» другой. ${idea}`
-    })));
-  }
-  let total = groups.reduce((s, a) => s + a.length, 0);
-  while (total > cap) {
-    let t = 0;
-    groups.forEach((a, i) => { if (a.length >= groups[t].length) t = i; });
-    groups[t].pop(); total--;
-  }
-  return groups.flat();
-}
-
-const LEVELS = HAND.concat(buildLevels(OPENINGS, 250 - HAND.length));
-
-</script>
+<script src="levels.js"></script>
 <style>
-:root{--bg:var(--tg-theme-bg-color,#fff);--fg:var(--tg-theme-text-color,#222);--hint:var(--tg-theme-hint-color,#888);--btn:var(--tg-theme-button-color,#2f6f4f);--btxt:var(--tg-theme-button-text-color,#fff)}
-body{margin:0;padding:12px;font-family:Georgia,"Times New Roman",serif;background:var(--bg);color:var(--fg);line-height:1.45}
-h2{margin:0;font-size:19px}
-#chapter{color:var(--hint);font-size:14px}
-#task{margin:8px 0 12px}
-#board{display:grid;grid-template-columns:repeat(8,1fr);width:min(100%,420px);aspect-ratio:1;margin:auto;border:3px solid #6b4a2b;border-radius:4px}
-.sq{display:flex;align-items:center;justify-content:center;font-size:clamp(26px,9vw,46px);cursor:pointer;user-select:none;position:relative}
-.l{background:#eedab2}.d{background:#b07d4f}
+:root{--bg:var(--tg-theme-bg-color,#fff);--fg:var(--tg-theme-text-color,#222);--hint:var(--tg-theme-hint-color,#777);--btn:var(--tg-theme-button-color,#2f6f4f);--btxt:var(--tg-theme-button-text-color,#fff);--card:var(--tg-theme-secondary-bg-color,#f1f1f1)}
+body{margin:0;padding:14px;font-family:Georgia,"Times New Roman",serif;background:var(--bg);color:var(--fg);line-height:1.45}
+h1{margin:6px 0 2px;font-size:26px}h2{margin:0;font-size:20px}
+.sub,#chapter,#line{color:var(--hint);font-size:14px}
+#line{min-height:20px;margin:2px 0 8px}
+#stats{display:flex;gap:8px;margin:16px 0}
+#stats div{flex:1;background:var(--card);border-radius:10px;padding:10px 6px;text-align:center;font-size:13px}
+#stats b{display:block;font-size:22px}#stats span{color:var(--hint)}
+select{width:100%;padding:10px;font:inherit;font-size:16px;border-radius:8px;margin:6px 0 4px}
+button{background:var(--btn);color:var(--btxt);border:0;border-radius:8px;padding:11px 16px;margin:6px 6px 0 0;font:inherit;font-size:16px}
+button.sec{background:var(--card);color:var(--fg)}
+button:focus-visible{outline:3px solid #f5c518}
+#game{display:none}
+#wrap{display:grid;grid-template-columns:18px 1fr;grid-template-rows:1fr 18px;width:min(100%,440px);margin:auto;padding:10px 10px 4px 4px;box-sizing:border-box;border-radius:6px;background:linear-gradient(135deg,#7a5230,#5a3a1e);box-shadow:0 6px 16px rgba(0,0,0,.35)}
+#ranks,#files{display:flex;color:#ecd9b0;font:600 12px system-ui,sans-serif}
+#ranks{flex-direction:column}#ranks span,#files span{flex:1;display:flex;align-items:center;justify-content:center}
+#board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;box-shadow:0 0 0 1px #3b2410}
+.sq{display:flex;align-items:center;justify-content:center;font-size:clamp(28px,9.5vw,48px);font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols","DejaVu Sans",sans-serif;cursor:pointer;user-select:none;position:relative}
+.l{background:linear-gradient(135deg,#f4e1bb,#e6cc9a)}.d{background:linear-gradient(135deg,#b88a5b,#a3724a)}
+.w{color:#fff;-webkit-text-stroke:1.2px #1a1a1a;paint-order:stroke fill;text-shadow:0 2px 2px rgba(0,0,0,.35)}
+.b{color:#1b1b1b;-webkit-text-stroke:.5px #000;text-shadow:0 1px 1px rgba(255,255,255,.35),0 2px 2px rgba(0,0,0,.35)}
+.hl{box-shadow:inset 0 0 0 100px rgba(255,214,0,.38)}
 .sel{box-shadow:inset 0 0 0 4px #f5c518}
-.tgt::after{content:"";position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(0,0,0,.25)}
-.hl{background:#a9c96a!important}
-.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 1px #000}.b{color:#111}
+.tgt::after{content:"";position:absolute;width:24%;height:24%;border-radius:50%;background:rgba(20,60,20,.4)}
+#task{margin:12px 0 4px}
 #msg{display:none;margin:12px 0;padding:10px 12px;border-radius:8px}
 .ok{background:#dff0d8;color:#1d4d1d}.bad{background:#f6dede;color:#6b1c1c}
-button{background:var(--btn);color:var(--btxt);border:0;border-radius:8px;padding:10px 14px;margin:6px 6px 0 0;font:inherit;font-size:15px}
-button:focus-visible{outline:3px solid #f5c518}
 </style>
 </head>
 <body>
-<h2 id="title"></h2>
-<div id="chapter"></div>
-<div id="task"></div>
-<div id="board"></div>
-<div id="msg"></div>
-<div id="btns"></div>
+<div id="menu">
+  <h1>Шахматные дебюты</h1>
+  <div class="sub">Тренажёр: разыгрываем дебют и находим основной ход</div>
+  <div id="stats"></div>
+  <label for="pick">Выберите дебют</label>
+  <select id="pick"></select>
+  <button id="start">Начать</button>
+  <button id="cont" class="sec"></button>
+</div>
+<div id="game">
+  <button id="back" class="sec" style="margin:0 0 8px">← Меню</button>
+  <h2 id="opening"></h2>
+  <div id="chapter"></div>
+  <div id="line"></div>
+  <div id="wrap"><div id="ranks"></div><div id="board"></div><div></div><div id="files"></div></div>
+  <div id="task"></div>
+  <div id="msg"></div>
+  <div id="btns"></div>
+</div>
 <script>
 const $ = id => document.getElementById(id);
-const ICON = {p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'};
+const GL = {p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'};
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
-let lvl = 0, game, sel = null, locked = false, hl = [];
-try { lvl = +(localStorage.getItem('lvl') || 0); } catch (e) {}
+function get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+let st = get('st', {solved: {}, att: 0, first: 0, streak: 0, best: 0, cur: 0});
+function save(){ try { localStorage.setItem('st', JSON.stringify(st)); } catch (e) {} }
+let lvl = 0, game, sel = null, locked = true, hl = [], flip = false, tok = 0, tried = false;
 
-function save(i){ try { localStorage.setItem('lvl', i); } catch (e) {} }
-function show(html, cls){ $('msg').innerHTML = html; $('msg').className = cls || ''; $('msg').style.display = html ? 'block' : 'none'; }
-function buttons(list){ $('btns').innerHTML = ''; list.forEach(([t, f]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; $('btns').appendChild(b); }); }
-function haptic(type){ if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(type); }
+const info = L => L.chapter.includes(': ') ? {chap: L.chapter.split(': ')[0], name: L.chapter.split(': ')[1]} : {chap: L.chapter, name: L.title};
+function show(h, c){ $('msg').innerHTML = h; $('msg').className = c || ''; $('msg').style.display = h ? 'block' : 'none'; }
+function buttons(list){ $('btns').innerHTML = ''; list.forEach(([t, f, s]) => { const b = document.createElement('button'); b.textContent = t; if (s) b.className = 'sec'; b.onclick = f; $('btns').appendChild(b); }); }
+function haptic(t){ if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(t); }
+
+function menu(){
+  tok++; $('game').style.display = 'none'; $('menu').style.display = 'block';
+  const n = Object.keys(st.solved).length, acc = st.att ? Math.round(100 * st.first / st.att) : 0;
+  $('stats').innerHTML = `<div><b>${n}/${LEVELS.length}</b><span>пройдено</span></div><div><b>${acc}%</b><span>верно с первой попытки</span></div><div><b>${st.best}</b><span>лучшая серия</span></div>`;
+  $('cont').textContent = `Продолжить: уровень ${Math.min(st.cur, LEVELS.length - 1) + 1}`;
+}
+(function fillPicker(){
+  const groups = {}, names = new Set();
+  LEVELS.forEach((L, i) => { const {chap, name} = info(L); const k = chap + '|' + name; if (names.has(k)) return; names.add(k);
+    if (!groups[chap]) { groups[chap] = document.createElement('optgroup'); groups[chap].label = chap; $('pick').appendChild(groups[chap]); }
+    const o = document.createElement('option'); o.value = i; o.textContent = name; groups[chap].appendChild(o); });
+})();
+function start(i){ $('menu').style.display = 'none'; $('game').style.display = 'block'; load(i); }
+$('start').onclick = () => start(+$('pick').value);
+$('cont').onclick = () => start(Math.min(st.cur, LEVELS.length - 1));
+$('back').onclick = menu;
+
+function fmt(h){ let s = ''; h.forEach((m, i) => { s += (i % 2 ? '' : (i / 2 + 1) + '. ') + m + ' '; }); return s; }
+function setLine(){ $('line').textContent = fmt(game.history()); }
 
 function load(i){
   if (i >= LEVELS.length) return finish();
-  lvl = i; save(i);
-  const L = LEVELS[i];
-  game = new Chess(L.fen); sel = null; locked = false; hl = [];
-  $('title').textContent = `Уровень ${i + 1} из ${LEVELS.length}: ${L.title}`;
-  $('chapter').textContent = L.chapter;
-  $('task').textContent = (game.turn() === 'w' ? 'Ход белых. ' : 'Ход чёрных. ') + L.task;
-  show(''); buttons([]); draw();
+  lvl = i; st.cur = i; save(); tried = false;
+  const L = LEVELS[i], t = ++tok, {chap, name} = info(L), tmp = new Chess(L.fen);
+  flip = tmp.turn() === 'b';
+  $('opening').textContent = 'Дебют: ' + name;
+  $('chapter').textContent = `${chap} · уровень ${i + 1} из ${LEVELS.length}`;
+  $('task').textContent = (tmp.turn() === 'w' ? 'Ход белых. ' : 'Ход чёрных. ') + L.task;
+  show(''); buttons([]); sel = null; hl = [];
+  if (!L.pre) { game = new Chess(L.fen); locked = false; setLine(); draw(); return; }
+  game = new Chess(); locked = true; setLine(); draw();
+  const delay = L.pre.length > 12 ? 160 : 320; let k = 0;
+  (function step(){
+    if (t !== tok) return;
+    if (k < L.pre.length) { const m = game.move(L.pre[k++]); hl = [m.from, m.to]; setLine(); draw(); setTimeout(step, delay); }
+    else locked = false;
+  })();
 }
 
 function draw(){
-  const board = $('board'); board.innerHTML = '';
-  const flip = LEVELS[lvl].fen.split(' ')[1] === 'b';
+  const b = $('board'); b.innerHTML = '';
   const targets = sel ? game.moves({square: sel, verbose: true}).map(m => m.to) : [];
   for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
-    const rank = flip ? r + 1 : 8 - r, file = flip ? 7 - f : f;
-    const sq = 'abcdefgh'[file] + rank, p = game.get(sq), d = document.createElement('div');
-    d.className = 'sq ' + ((file + rank) % 2 ? 'd' : 'l');
-    if (sq === sel) d.classList.add('sel');
-    if (targets.includes(sq)) d.classList.add('tgt');
-    if (hl.includes(sq)) d.classList.add('hl');
-    if (p) { d.textContent = ICON[p.type]; d.classList.add(p.color); }
-    d.onclick = () => click(sq);
-    board.appendChild(d);
+    const rank = flip ? r + 1 : 8 - r, file = flip ? 7 - f : f, sq = 'abcdefgh'[file] + rank, p = game.get(sq), d = document.createElement('div');
+    d.className = 'sq ' + ((file + rank) % 2 ? 'd' : 'l') + (sq === sel ? ' sel' : '') + (targets.includes(sq) ? ' tgt' : '') + (hl.includes(sq) ? ' hl' : '');
+    if (p) { d.textContent = GL[p.type] + '\uFE0E'; d.classList.add(p.color); }
+    d.onclick = () => click(sq); b.appendChild(d);
   }
+  const rs = [1,2,3,4,5,6,7,8], fs = 'abcdefgh'.split('');
+  $('ranks').innerHTML = (flip ? rs : rs.slice().reverse()).map(x => `<span>${x}</span>`).join('');
+  $('files').innerHTML = (flip ? fs.slice().reverse() : fs).map(x => `<span>${x}</span>`).join('');
 }
 
 function click(sq){
   if (locked) return;
   if (sel && game.moves({square: sel, verbose: true}).some(m => m.to === sq)) return check(sel, sq);
-  const p = game.get(sq);
-  sel = (p && p.color === game.turn()) ? sq : null;
-  draw();
+  const p = game.get(sq); sel = (p && p.color === game.turn()) ? sq : null; draw();
 }
-
 const clean = s => s.replace(/[+#!?]/g, '');
 
 function check(from, to){
-  const L = LEVELS[lvl];
-  const m = game.move({from, to, promotion: 'q'});
-  sel = null; hl = [from, to]; locked = true; draw();
-  if (L.answers.some(a => clean(a) === clean(m.san))) {
-    haptic('success');
-    show('✅ Верно! ' + L.explain, 'ok');
+  const L = LEVELS[lvl], m = game.move({from, to, promotion: 'q'});
+  sel = null; hl = [from, to]; locked = true; setLine(); draw();
+  const good = L.answers.some(a => clean(a) === clean(m.san));
+  if (!tried) { tried = true; st.att++; if (good) { st.first++; st.streak++; st.best = Math.max(st.best, st.streak); } else st.streak = 0; }
+  if (good) st.solved[lvl] = 1;
+  save();
+  if (good) {
+    haptic('success'); show('✅ Верно! ' + L.explain, 'ok');
     buttons([['Следующий уровень', () => load(lvl + 1)]]);
   } else {
-    haptic('error');
-    show(`❌ Ход ${m.san} не решает задачу. Подсказка: ${L.hint}`, 'bad');
-    buttons([
-      ['Попробовать снова', () => { game.undo(); hl = []; locked = false; show(''); buttons([]); draw(); }],
-      ['Показать решение', () => solution(m.san)]
-    ]);
+    haptic('error'); show(`❌ Ход ${m.san} не решает задачу. Подсказка: ${L.hint}`, 'bad');
+    buttons([['Попробовать снова', () => { game.undo(); hl = []; locked = false; show(''); buttons([]); setLine(); draw(); }],
+             ['Показать решение', () => solution(m.san), true]]);
   }
 }
 
 function solution(wrong){
-  const L = LEVELS[lvl];
-  game.undo();
-  const m = game.move(L.answers[0]);
-  hl = [m.from, m.to]; draw();
+  const L = LEVELS[lvl]; game.undo(); const m = game.move(L.answers[0]);
+  hl = [m.from, m.to]; setLine(); draw();
   show(`💡 Правильный ход: <b>${m.san}</b>. ${L.explain}<br><br><b>Почему не ${wrong}:</b> ${L.why}`, 'ok');
-  buttons([['Повторить уровень', () => load(lvl)], ['Следующий уровень', () => load(lvl + 1)]]);
+  buttons([['Повторить уровень', () => load(lvl)], ['Следующий уровень', () => load(lvl + 1), true]]);
 }
 
 function finish(){
-  $('title').textContent = 'Все уровни пройдены 🎉';
-  $('chapter').textContent = ''; $('task').textContent = 'Можно начать заново и закрепить материал.';
-  $('board').innerHTML = ''; show('');
-  buttons([['Начать заново', () => load(0)]]);
+  $('opening').textContent = 'Все уровни пройдены 🎉'; $('chapter').textContent = ''; $('line').textContent = '';
+  $('task').textContent = ''; $('board').innerHTML = ''; show('');
+  buttons([['В меню', menu], ['Начать заново', () => load(0), true]]);
 }
-
-load(Math.min(lvl, LEVELS.length - 1));
+menu();
 </script>
 </body>
 </html>

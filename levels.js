@@ -132,12 +132,12 @@ function buildLevels(lines, cap){
     for (let i = 0; i < seq.length; i++) {
       const fen = g.fen(), m = g.move(seq[i]);
       if (!m) { console.warn('Недопустимый ход в линии', name, seq[i], i); break; }
-      if (i >= 2 && !seen.has(key(fen))) cands.push({fen, m});
+      if (i >= 2 && !seen.has(key(fen))) cands.push({fen, m, pre: seq.slice(0, i)});
     }
     const K = 6, n = cands.length;
     const pick = n <= K ? cands : Array.from({length: K}, (_, j) => cands[Math.round(j * (n - 1) / (K - 1))]);
     pick.forEach(c => seen.add(key(c.fen)));
-    groups.push(pick.map(({fen, m}) => ({
+    groups.push(pick.map(({fen, m, pre}) => ({ pre,
       chapter, title: name, fen,
       task: `Вариант «${name}». Найдите основной ход по теории.`,
       answers: [m.san],
@@ -155,4 +155,7 @@ function buildLevels(lines, cap){
   return groups.flat();
 }
 
+// Ходы от начальной позиции для ручных уровней
+const PRE = ["e4 e5 Nf3 Nc6","e4 e5 Nf3 Nc6","e4 e5 Nf3 Nc6","e4 e5 Nf3 Nc6 Bc4 Nf6","e4 e5 Bc4 Nc6 Qh5","e4","e4 e6 d4","d4 d5","d4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7 cxd5 exd5 Nxd5"];
+HAND.forEach((l, i) => l.pre = PRE[i].split(' '));
 const LEVELS = HAND.concat(buildLevels(OPENINGS, 250 - HAND.length));
