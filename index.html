@@ -83,55 +83,82 @@ const $ = id => document.getElementById(id);
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#0a0a0b'); tg.setBackgroundColor('#0a0a0b'); } catch (e) {} }
 function get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
-let st = get('st', {solved: {}, att: 0, first: 0, streak: 0, best: 0, cur: 0});
-function save(){ try { localStorage.setItem('st', JSON.stringify(st)); } catch (e) {} }
-let lvl = 0, game, sel = null, locked = true, hl = [], flip = false, tok = 0, tried = false;
+let st = get('st2', {op: {}, mv: 0, ok: 0, sess: 0, cur: null});
+function save(){ try { localStorage.setItem('st2', JSON.stringify(st)); } catch (e) {} }
+function clean(s){ return s.replace(/[+#!?]/g, ''); }
 
-const info = L => L.chapter.includes(': ') ? {chap: L.chapter.split(': ')[0], name: L.chapter.split(': ')[1]} : {chap: L.chapter, name: L.title};
+// Группы дебютов: одинаковое название = варианты одного дебюта
+const sideOf = n => /Алапин/.test(n) ? 'w' : /защит|Бенко|Русская|Тартаковера|Принятый/.test(n) ? 'b' : 'w';
+const GROUPS = [], gmap = {};
+OPENINGS.forEach(([chap, name, moves, idea]) => {
+  const k = chap + '|' + name;
+  if (!gmap[k]) { gmap[k] = {key: k, chap, name, idea, side: sideOf(name), lines: []}; GROUPS.push(gmap[k]); }
+  gmap[k].lines.push(moves.split(' ').map(clean));
+});
+
+let G, side, game, mistakes = 0, hl = [], flip = false, locked = true, sel = null, tok = 0, expected = [], tried = false;
 function show(h, c){ $('msg').innerHTML = h; $('msg').className = c || ''; $('msg').style.display = h ? 'block' : 'none'; }
 function buttons(list){ $('btns').innerHTML = ''; list.forEach(([t, f, s]) => { const b = document.createElement('button'); b.textContent = t; if (s) b.className = 'sec'; b.onclick = f; $('btns').appendChild(b); }); }
 function haptic(t){ if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(t); }
+const done = g => st.op[g.key] && st.op[g.key].done > 0;
+const nextUndone = () => GROUPS.find(g => !done(g)) || GROUPS[0];
 
 function menu(){
-  tok++; $('game').style.display = 'none'; $('menu').style.display = 'block';
-  const n = Object.keys(st.solved).length, acc = st.att ? Math.round(100 * st.first / st.att) : 0;
-  $('stats').innerHTML = `<div><b>${n}/${LEVELS.length}</b>пройдено</div><div><b>${acc}%</b>с первой попытки</div><div><b>${st.best}</b>лучшая серия</div>`;
-  $('cont').textContent = `Продолжить: уровень ${Math.min(st.cur, LEVELS.length - 1) + 1}`;
+  tok++; locked = true; $('game').style.display = 'none'; $('menu').style.display = 'block';
+  const n = GROUPS.filter(done).length, acc = st.mv ? Math.round(100 * st.ok / st.mv) : 0;
+  $('stats').innerHTML = `<div><b>${n}/${GROUPS.length}</b>дебютов пройдено</div><div><b>${acc}%</b>верных ходов</div><div><b>${st.sess}</b>партий сыграно</div>`;
+  const p = $('pick'); p.innerHTML = ''; const gr = {};
+  GROUPS.forEach(g => {
+    if (!gr[g.chap]) { gr[g.chap] = document.createElement('optgroup'); gr[g.chap].label = g.chap; p.appendChild(gr[g.chap]); }
+    const o = document.createElement('option'); o.value = g.key;
+    o.textContent = (done(g) ? '✓ ' : '') + g.name + (g.side === 'b' ? ' — за чёрных' : ' — за белых');
+    gr[g.chap].appendChild(o);
+  });
+  p.value = (st.cur && gmap[st.cur]) ? st.cur : GROUPS[0].key;
+  const nx = nextUndone();
+  $('cont').textContent = n === GROUPS.length ? 'Повторить с начала' : 'Следующий: ' + nx.name;
 }
-(function(){
-  const groups = {}, seen = new Set();
-  LEVELS.forEach((L, i) => { const {chap, name} = info(L), k = chap + '|' + name; if (seen.has(k)) return; seen.add(k);
-    if (!groups[chap]) { groups[chap] = document.createElement('optgroup'); groups[chap].label = chap; $('pick').appendChild(groups[chap]); }
-    const o = document.createElement('option'); o.value = i; o.textContent = name; groups[chap].appendChild(o); });
-})();
-function start(i){ $('menu').style.display = 'none'; $('game').style.display = 'block'; window.scrollTo(0, 0); load(i); }
-$('start').onclick = () => start(+$('pick').value);
-$('cont').onclick = () => start(Math.min(st.cur, LEVELS.length - 1));
+$('start').onclick = () => begin($('pick').value);
+$('cont').onclick = () => begin(nextUndone().key);
 $('back').onclick = menu;
 
 function fmt(h){ let s = ''; h.forEach((m, i) => { s += (i % 2 ? '' : (i / 2 + 1) + '. ') + m + ' '; }); return s; }
 function setLine(){ $('line').textContent = game.history().length ? fmt(game.history()) : 'Начальная позиция'; }
-
-function load(i){
-  if (i >= LEVELS.length) return finish();
-  lvl = i; st.cur = i; save(); tried = false;
-  const L = LEVELS[i], t = ++tok, {chap, name} = info(L), tmp = new Chess(L.fen);
-  flip = tmp.turn() === 'b';
-  $('opening').textContent = name;
-  $('chapter').textContent = `${chap} · уровень ${i + 1} из ${LEVELS.length}`;
-  $('task').textContent = (tmp.turn() === 'w' ? 'Ход белых. ' : 'Ход чёрных. ') + L.task;
-  show(''); buttons([]); sel = null; hl = [];
-  if (!L.pre) { game = new Chess(L.fen); locked = false; setLine(); draw(); return; }
-  game = new Chess(); locked = true; setLine(); draw();
-  const delay = L.pre.length > 12 ? 170 : 340; let k = 0;
-  const done = () => { locked = false; buttons([]); setLine(); draw(); };
-  const step = () => {
-    if (t !== tok) return;
-    if (k < L.pre.length) { const m = game.move(L.pre[k++]); hl = [m.from, m.to]; setLine(); draw(); setTimeout(step, delay); } else done();
-  };
-  buttons([['Пропустить', () => { tok++; let m; while (k < L.pre.length) m = game.move(L.pre[k++]); if (m) hl = [m.from, m.to]; done(); }, true]]);
-  setTimeout(step, 1100);
+function kids(){
+  const h = game.history().map(clean), s = new Set();
+  G.lines.forEach(l => { if (l.length > h.length && h.every((m, i) => l[i] === m)) s.add(l[h.length]); });
+  return [...s];
 }
+function pieceHint(san){
+  if (san.startsWith('O-O')) return 'здесь уместна рокировка.';
+  return 'ходит ' + ({N:'конь', B:'слон', R:'ладья', Q:'ферзь', K:'король'}[san[0]] || 'пешка') + '.';
+}
+
+function begin(key){
+  G = gmap[key]; side = G.side; flip = side === 'b'; game = new Chess();
+  mistakes = 0; hl = []; sel = null; locked = true; const t = ++tok; st.cur = key; save();
+  $('menu').style.display = 'none'; $('game').style.display = 'block'; window.scrollTo(0, 0);
+  $('opening').textContent = G.name;
+  $('chapter').textContent = `${G.chap} · вы играете за ${side === 'w' ? 'белых' : 'чёрных'} · вариантов: ${G.lines.length}`;
+  $('task').textContent = 'Идея: ' + G.idea;
+  show(''); buttons([]); setLine(); draw();
+  setTimeout(() => advance(t), 900);
+}
+
+function advance(t){
+  if (t !== tok) return;
+  const k = kids();
+  if (!k.length) return end();
+  if (game.turn() !== side) {
+    const m = game.move(k[Math.floor(Math.random() * k.length)]);
+    hl = [m.from, m.to]; setLine(); draw(); setTimeout(() => advance(t), 600);
+  } else {
+    expected = k; tried = false; locked = false; show('');
+    $('task').textContent = `Ваш ход (${side === 'w' ? 'белые' : 'чёрные'}). Найдите ход по теории.`;
+    buttons([['Подсказка', hint, true]]);
+  }
+}
+function hint(){ show('Подсказка: ' + pieceHint(expected[0]), 'ok'); }
 
 function draw(){
   const b = $('board'); b.innerHTML = '';
@@ -152,36 +179,33 @@ function click(sq){
   if (sel && game.moves({square: sel, verbose: true}).some(m => m.to === sq)) return check(sel, sq);
   const p = game.get(sq); sel = (p && p.color === game.turn()) ? sq : null; draw();
 }
-const clean = s => s.replace(/[+#!?]/g, '');
 
 function check(from, to){
-  const L = LEVELS[lvl], m = game.move({from, to, promotion: 'q'});
-  sel = null; hl = [from, to]; locked = true; setLine(); draw();
-  const good = L.answers.some(a => clean(a) === clean(m.san));
-  if (!tried) { tried = true; st.att++; if (good) { st.first++; st.streak++; st.best = Math.max(st.best, st.streak); } else st.streak = 0; }
-  if (good) st.solved[lvl] = 1;
-  save();
-  if (good) {
-    haptic('success'); show('<b>Верно!</b> ' + L.explain, 'ok');
-    buttons([['Следующий уровень', () => load(lvl + 1)]]);
-  } else {
-    haptic('error'); show(`<b>Ход ${m.san} не решает задачу.</b> Подсказка: ${L.hint}`, 'bad');
-    buttons([['Попробовать снова', () => { game.undo(); hl = []; locked = false; show(''); buttons([]); setLine(); draw(); }],
-             ['Показать решение', () => solution(m.san), true]]);
-  }
+  const m = game.move({from, to, promotion: 'q'}), good = expected.includes(clean(m.san));
+  sel = null; locked = true;
+  if (!tried) { tried = true; st.mv++; if (good) st.ok++; else mistakes++; save(); }
+  if (good) { hl = [from, to]; setLine(); draw(); show(''); buttons([]); const t = tok; setTimeout(() => advance(t), 450); return; }
+  game.undo(); hl = []; draw(); haptic('error');
+  show(`<b>Ход ${m.san} не по теории в варианте «${G.name}».</b> Подсказка: ${pieceHint(expected[0])}`, 'bad');
+  buttons([['Попробовать снова', () => { show(''); locked = false; buttons([['Подсказка', hint, true]]); }], ['Показать ход', reveal, true]]);
 }
 
-function solution(wrong){
-  const L = LEVELS[lvl]; game.undo(); const m = game.move(L.answers[0]);
-  hl = [m.from, m.to]; setLine(); draw();
-  show(`<b>Правильный ход: ${m.san}.</b> ${L.explain}<br><br><b>Почему не ${wrong}:</b> ${L.why}`, 'ok');
-  buttons([['Повторить уровень', () => load(lvl)], ['Следующий уровень', () => load(lvl + 1), true]]);
+function reveal(){
+  const m = game.move(expected[0]); hl = [m.from, m.to]; setLine(); draw();
+  show(`<b>Основной ход: ${m.san}.</b> ${G.idea}`, 'ok');
+  const t = tok; buttons([['Дальше', () => { show(''); buttons([]); advance(t); }]]);
 }
 
-function finish(){
-  $('opening').textContent = 'Все уровни пройдены'; $('chapter').textContent = ''; $('line').textContent = '';
-  $('task').textContent = ''; $('board').innerHTML = ''; show('');
-  buttons([['В меню', menu], ['Начать заново', () => load(0), true]]);
+function end(){
+  locked = true;
+  const h = game.history().map(clean), idx = G.lines.findIndex(l => l.length === h.length && l.every((m, i) => m === h[i]));
+  const o = st.op[G.key] || (st.op[G.key] = {done: 0, best: 99, v: []});
+  o.done++; o.best = Math.min(o.best, mistakes); if (idx >= 0 && !o.v.includes(idx)) o.v.push(idx); st.sess++; save();
+  $('task').textContent = '';
+  haptic('success');
+  show(`<b>Дебют пройден до конца.</b> Ошибок: ${mistakes}${mistakes ? '' : ' — без единой!'}.<br>Изучено вариантов: ${o.v.length} из ${G.lines.length}.` +
+       (o.v.length < G.lines.length ? ' Сыграйте ещё раз: соперник может выбрать другой ответ.' : ''), 'ok');
+  buttons([['Сыграть ещё раз', () => begin(G.key)], ['Следующий дебют', () => begin(GROUPS[(GROUPS.indexOf(G) + 1) % GROUPS.length].key), true], ['В меню', menu, true]]);
 }
 menu();
 </script>
