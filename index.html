@@ -2,66 +2,86 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
 <title>Шахматные дебюты</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script src="levels.js"></script>
 <style>
-:root{--bg:var(--tg-theme-bg-color,#fff);--fg:var(--tg-theme-text-color,#222);--hint:var(--tg-theme-hint-color,#777);--btn:var(--tg-theme-button-color,#2f6f4f);--btxt:var(--tg-theme-button-text-color,#fff);--card:var(--tg-theme-secondary-bg-color,#f1f1f1)}
-body{margin:0;padding:14px;font-family:Georgia,"Times New Roman",serif;background:var(--bg);color:var(--fg);line-height:1.45}
-h1{margin:6px 0 2px;font-size:26px}h2{margin:0;font-size:20px}
-.sub,#chapter,#line{color:var(--hint);font-size:14px}
-#line{min-height:20px;margin:2px 0 8px}
-#stats{display:flex;gap:8px;margin:16px 0}
-#stats div{flex:1;background:var(--card);border-radius:10px;padding:10px 6px;text-align:center;font-size:13px}
-#stats b{display:block;font-size:22px}#stats span{color:var(--hint)}
-select{width:100%;padding:10px;font:inherit;font-size:16px;border-radius:8px;margin:6px 0 4px}
-button{background:var(--btn);color:var(--btxt);border:0;border-radius:8px;padding:11px 16px;margin:6px 6px 0 0;font:inherit;font-size:16px}
-button.sec{background:var(--card);color:var(--fg)}
-button:focus-visible{outline:3px solid #f5c518}
+:root{--bg:#0a0a0b;--panel:#151517;--line:rgba(212,175,55,.28);--gold:#d4af37;--gold2:#f1d77a;--text:#f2ecd8;--mute:#9a937c}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:radial-gradient(120% 60% at 50% 0,#17140a 0,var(--bg) 60%) fixed;color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(16px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom))}
+.app{max-width:560px;margin:0 auto}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:600;letter-spacing:.02em;margin:0}
+h1{font-size:30px;margin-top:8px}h2{font-size:22px;color:var(--gold2)}
+.rule{width:44px;height:2px;background:var(--gold);margin:10px 0 12px}
+.sub,#chapter,#line{color:var(--mute);font-size:14px}
+#line{min-height:21px;margin:2px 0 12px;font-variant-numeric:tabular-nums}
+#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0}
+#stats div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 6px;text-align:center;font-size:12px;color:var(--mute)}
+#stats b{display:block;font:600 24px Georgia,serif;color:var(--gold2)}
+label{color:var(--mute);font-size:14px}
+select{width:100%;margin:6px 0 14px;padding:13px 12px;font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:12px}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:13px 20px;margin:8px 8px 0 0;cursor:pointer;color:#17130a;background:linear-gradient(135deg,var(--gold2),#c99a1f);transition:transform .15s,box-shadow .2s,opacity .2s}
+button:hover{box-shadow:0 6px 18px rgba(212,175,55,.28)}button:active{transform:scale(.97)}
+button.sec{background:transparent;color:var(--gold2);border:1px solid var(--line)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
 #game{display:none}
-#wrap{display:grid;grid-template-columns:18px 1fr;grid-template-rows:1fr 18px;width:min(100%,440px);margin:auto;padding:10px 10px 4px 4px;box-sizing:border-box;border-radius:6px;background:linear-gradient(135deg,#7a5230,#5a3a1e);box-shadow:0 6px 16px rgba(0,0,0,.35)}
-#ranks,#files{display:flex;color:#ecd9b0;font:600 12px system-ui,sans-serif}
+#wrap{display:grid;grid-template-columns:20px 1fr;grid-template-rows:1fr 20px;width:100%;padding:10px 10px 0 0;border-radius:10px;background:#111;border:1px solid var(--line);box-shadow:0 18px 40px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.03)}
+#ranks,#files{display:flex;color:var(--gold);opacity:.8;font:600 12px system-ui,sans-serif}
 #ranks{flex-direction:column}#ranks span,#files span{flex:1;display:flex;align-items:center;justify-content:center}
-#board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;box-shadow:0 0 0 1px #3b2410}
-.sq{display:flex;align-items:center;justify-content:center;font-size:clamp(28px,9.5vw,48px);font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols","DejaVu Sans",sans-serif;cursor:pointer;user-select:none;position:relative}
-.l{background:linear-gradient(135deg,#f4e1bb,#e6cc9a)}.d{background:linear-gradient(135deg,#b88a5b,#a3724a)}
-.w{color:#fff;-webkit-text-stroke:1.2px #1a1a1a;paint-order:stroke fill;text-shadow:0 2px 2px rgba(0,0,0,.35)}
-.b{color:#1b1b1b;-webkit-text-stroke:.5px #000;text-shadow:0 1px 1px rgba(255,255,255,.35),0 2px 2px rgba(0,0,0,.35)}
-.hl{box-shadow:inset 0 0 0 100px rgba(255,214,0,.38)}
-.sel{box-shadow:inset 0 0 0 4px #f5c518}
-.tgt::after{content:"";position:absolute;width:24%;height:24%;border-radius:50%;background:rgba(20,60,20,.4)}
-#task{margin:12px 0 4px}
-#msg{display:none;margin:12px 0;padding:10px 12px;border-radius:8px}
-.ok{background:#dff0d8;color:#1d4d1d}.bad{background:#f6dede;color:#6b1c1c}
+#board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1/1;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px #000}
+.sq{display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.l{background:#efe2bd}.d{background:#a67f2e}
+.sq svg{width:88%;height:88%;pointer-events:none;filter:drop-shadow(0 2px 1.5px rgba(0,0,0,.45))}
+.w{--f:#fbf8ef;--s:#141414}.b{--f:#1a1a1a;--s:#e9dcae}
+.p{fill:var(--f);stroke:var(--s);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.b .p{stroke-width:.9}
+.hl{box-shadow:inset 0 0 0 100px rgba(255,226,110,.42)}
+.hl svg{animation:land .28s ease-out}
+@keyframes land{from{transform:scale(.8);opacity:.4}to{transform:none;opacity:1}}
+.sel{box-shadow:inset 0 0 0 3px var(--gold2)}
+.tgt::after{content:"";position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(10,10,10,.38)}
+#task{margin:16px 0 4px;font-size:17px}
+#msg{display:none;margin:14px 0 4px;padding:12px 14px;border-radius:12px;border-left:3px solid;animation:fade .3s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.ok{background:#12201a;border-color:#6fcf97;color:#d3f0df}.bad{background:#241414;border-color:#eb5757;color:#f6d1d1}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="p" viewBox="0 0 45 45"><circle class="p" cx="22.5" cy="13" r="5.5"/><path class="p" d="M16 37c0-8 2-11 6.500-15 4.500 4 6.500 7 6.500 15z"/><path class="p" d="M12 37h21v4H12z"/></symbol>
+<symbol id="r" viewBox="0 0 45 45"><path class="p" d="M11 41h23v-4H11zM14 37V20h17v17zM11 20v-9h4.500v3h4v-3h5v3h4v-3H33v9z"/></symbol>
+<symbol id="n" viewBox="0 0 45 45"><path class="p" d="M12 41c-1-9 2-15 8-19-3 0-6-2-8-5l1-3 8-8c1.500-2 3-2 4-1 9 2 13 9 12 20-.500 6-1 11-1 16z"/><circle cx="21" cy="14" r="1.400" style="fill:var(--s)"/></symbol>
+<symbol id="b" viewBox="0 0 45 45"><circle class="p" cx="22.5" cy="6.500" r="2.200"/><ellipse class="p" cx="22.5" cy="16" rx="5.500" ry="8"/><path class="p" d="M15 37c0-8 3-11 7.500-14 4.500 3 7.500 6 7.500 14z"/><path class="p" d="M11 37h23v4H11z"/><path d="M22.500 11v8M18.500 15h8" style="stroke:var(--s);stroke-width:1.500;fill:none"/></symbol>
+<symbol id="q" viewBox="0 0 45 45"><path class="p" d="M10 37L7.500 15 15 25l.5-13 4 13 3-14 3 14 4-13 .500 13 7.500-10L35 37z"/><path class="p" d="M10 37h25v4H10z"/><circle class="p" cx="7.500" cy="14" r="2.200"/><circle class="p" cx="15.500" cy="11" r="2.200"/><circle class="p" cx="22.500" cy="9.500" r="2.200"/><circle class="p" cx="29.500" cy="11" r="2.200"/><circle class="p" cx="37.500" cy="14" r="2.200"/></symbol>
+<symbol id="k" viewBox="0 0 45 45"><path class="p" d="M10 37l2.500-12c2.500-4 6-5 10-5s7.500 1 10 5L35 37z"/><path class="p" d="M10 37h25v4H10z"/><path d="M22.500 4v11M18 8.500h9" style="stroke:var(--s);stroke-width:2.600;fill:none;stroke-linecap:round"/></symbol>
+</defs></svg>
+<div class="app">
 <div id="menu">
-  <h1>Шахматные дебюты</h1>
-  <div class="sub">Тренажёр: разыгрываем дебют и находим основной ход</div>
+  <h1>Шахматные дебюты</h1><div class="rule"></div>
+  <div class="sub">Разыгрываем дебют с начальной позиции и находим основной ход</div>
   <div id="stats"></div>
-  <label for="pick">Выберите дебют</label>
+  <label for="pick">Дебют</label>
   <select id="pick"></select>
-  <button id="start">Начать</button>
-  <button id="cont" class="sec"></button>
+  <button id="start">Начать</button><button id="cont" class="sec"></button>
 </div>
 <div id="game">
-  <button id="back" class="sec" style="margin:0 0 8px">← Меню</button>
+  <button id="back" class="sec" style="margin:0 0 12px;padding:9px 14px">← Меню</button>
   <h2 id="opening"></h2>
-  <div id="chapter"></div>
+  <div id="chapter"></div><div class="rule"></div>
   <div id="line"></div>
   <div id="wrap"><div id="ranks"></div><div id="board"></div><div></div><div id="files"></div></div>
-  <div id="task"></div>
-  <div id="msg"></div>
-  <div id="btns"></div>
+  <div id="task"></div><div id="msg"></div><div id="btns"></div>
+</div>
 </div>
 <script>
 const $ = id => document.getElementById(id);
-const GL = {p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'};
 const tg = window.Telegram && Telegram.WebApp;
-if (tg) { tg.ready(); tg.expand(); }
+if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#0a0a0b'); tg.setBackgroundColor('#0a0a0b'); } catch (e) {} }
 function get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
 let st = get('st', {solved: {}, att: 0, first: 0, streak: 0, best: 0, cur: 0});
 function save(){ try { localStorage.setItem('st', JSON.stringify(st)); } catch (e) {} }
@@ -75,40 +95,42 @@ function haptic(t){ if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationO
 function menu(){
   tok++; $('game').style.display = 'none'; $('menu').style.display = 'block';
   const n = Object.keys(st.solved).length, acc = st.att ? Math.round(100 * st.first / st.att) : 0;
-  $('stats').innerHTML = `<div><b>${n}/${LEVELS.length}</b><span>пройдено</span></div><div><b>${acc}%</b><span>верно с первой попытки</span></div><div><b>${st.best}</b><span>лучшая серия</span></div>`;
+  $('stats').innerHTML = `<div><b>${n}/${LEVELS.length}</b>пройдено</div><div><b>${acc}%</b>с первой попытки</div><div><b>${st.best}</b>лучшая серия</div>`;
   $('cont').textContent = `Продолжить: уровень ${Math.min(st.cur, LEVELS.length - 1) + 1}`;
 }
-(function fillPicker(){
-  const groups = {}, names = new Set();
-  LEVELS.forEach((L, i) => { const {chap, name} = info(L); const k = chap + '|' + name; if (names.has(k)) return; names.add(k);
+(function(){
+  const groups = {}, seen = new Set();
+  LEVELS.forEach((L, i) => { const {chap, name} = info(L), k = chap + '|' + name; if (seen.has(k)) return; seen.add(k);
     if (!groups[chap]) { groups[chap] = document.createElement('optgroup'); groups[chap].label = chap; $('pick').appendChild(groups[chap]); }
     const o = document.createElement('option'); o.value = i; o.textContent = name; groups[chap].appendChild(o); });
 })();
-function start(i){ $('menu').style.display = 'none'; $('game').style.display = 'block'; load(i); }
+function start(i){ $('menu').style.display = 'none'; $('game').style.display = 'block'; window.scrollTo(0, 0); load(i); }
 $('start').onclick = () => start(+$('pick').value);
 $('cont').onclick = () => start(Math.min(st.cur, LEVELS.length - 1));
 $('back').onclick = menu;
 
 function fmt(h){ let s = ''; h.forEach((m, i) => { s += (i % 2 ? '' : (i / 2 + 1) + '. ') + m + ' '; }); return s; }
-function setLine(){ $('line').textContent = fmt(game.history()); }
+function setLine(){ $('line').textContent = game.history().length ? fmt(game.history()) : 'Начальная позиция'; }
 
 function load(i){
   if (i >= LEVELS.length) return finish();
   lvl = i; st.cur = i; save(); tried = false;
   const L = LEVELS[i], t = ++tok, {chap, name} = info(L), tmp = new Chess(L.fen);
   flip = tmp.turn() === 'b';
-  $('opening').textContent = 'Дебют: ' + name;
+  $('opening').textContent = name;
   $('chapter').textContent = `${chap} · уровень ${i + 1} из ${LEVELS.length}`;
   $('task').textContent = (tmp.turn() === 'w' ? 'Ход белых. ' : 'Ход чёрных. ') + L.task;
   show(''); buttons([]); sel = null; hl = [];
   if (!L.pre) { game = new Chess(L.fen); locked = false; setLine(); draw(); return; }
   game = new Chess(); locked = true; setLine(); draw();
-  const delay = L.pre.length > 12 ? 160 : 320; let k = 0;
-  (function step(){
+  const delay = L.pre.length > 12 ? 170 : 340; let k = 0;
+  const done = () => { locked = false; buttons([]); setLine(); draw(); };
+  const step = () => {
     if (t !== tok) return;
-    if (k < L.pre.length) { const m = game.move(L.pre[k++]); hl = [m.from, m.to]; setLine(); draw(); setTimeout(step, delay); }
-    else locked = false;
-  })();
+    if (k < L.pre.length) { const m = game.move(L.pre[k++]); hl = [m.from, m.to]; setLine(); draw(); setTimeout(step, delay); } else done();
+  };
+  buttons([['Пропустить', () => { tok++; let m; while (k < L.pre.length) m = game.move(L.pre[k++]); if (m) hl = [m.from, m.to]; done(); }, true]]);
+  setTimeout(step, 1100);
 }
 
 function draw(){
@@ -116,8 +138,8 @@ function draw(){
   const targets = sel ? game.moves({square: sel, verbose: true}).map(m => m.to) : [];
   for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
     const rank = flip ? r + 1 : 8 - r, file = flip ? 7 - f : f, sq = 'abcdefgh'[file] + rank, p = game.get(sq), d = document.createElement('div');
-    d.className = 'sq ' + ((file + rank) % 2 ? 'd' : 'l') + (sq === sel ? ' sel' : '') + (targets.includes(sq) ? ' tgt' : '') + (hl.includes(sq) ? ' hl' : '');
-    if (p) { d.textContent = GL[p.type] + '\uFE0E'; d.classList.add(p.color); }
+    d.className = 'sq ' + ((file + rank) % 2 ? 'd' : 'l') + (sq === sel ? ' sel' : '') + (targets.includes(sq) ? ' tgt' : '') + (hl.includes(sq) ? ' hl' : '') + (p ? ' ' + p.color : '');
+    if (p) d.innerHTML = `<svg viewBox="0 0 45 45"><use href="#${p.type}"/></svg>`;
     d.onclick = () => click(sq); b.appendChild(d);
   }
   const rs = [1,2,3,4,5,6,7,8], fs = 'abcdefgh'.split('');
@@ -140,10 +162,10 @@ function check(from, to){
   if (good) st.solved[lvl] = 1;
   save();
   if (good) {
-    haptic('success'); show('✅ Верно! ' + L.explain, 'ok');
+    haptic('success'); show('<b>Верно!</b> ' + L.explain, 'ok');
     buttons([['Следующий уровень', () => load(lvl + 1)]]);
   } else {
-    haptic('error'); show(`❌ Ход ${m.san} не решает задачу. Подсказка: ${L.hint}`, 'bad');
+    haptic('error'); show(`<b>Ход ${m.san} не решает задачу.</b> Подсказка: ${L.hint}`, 'bad');
     buttons([['Попробовать снова', () => { game.undo(); hl = []; locked = false; show(''); buttons([]); setLine(); draw(); }],
              ['Показать решение', () => solution(m.san), true]]);
   }
@@ -152,12 +174,12 @@ function check(from, to){
 function solution(wrong){
   const L = LEVELS[lvl]; game.undo(); const m = game.move(L.answers[0]);
   hl = [m.from, m.to]; setLine(); draw();
-  show(`💡 Правильный ход: <b>${m.san}</b>. ${L.explain}<br><br><b>Почему не ${wrong}:</b> ${L.why}`, 'ok');
+  show(`<b>Правильный ход: ${m.san}.</b> ${L.explain}<br><br><b>Почему не ${wrong}:</b> ${L.why}`, 'ok');
   buttons([['Повторить уровень', () => load(lvl)], ['Следующий уровень', () => load(lvl + 1), true]]);
 }
 
 function finish(){
-  $('opening').textContent = 'Все уровни пройдены 🎉'; $('chapter').textContent = ''; $('line').textContent = '';
+  $('opening').textContent = 'Все уровни пройдены'; $('chapter').textContent = ''; $('line').textContent = '';
   $('task').textContent = ''; $('board').innerHTML = ''; show('');
   buttons([['В меню', menu], ['Начать заново', () => load(0), true]]);
 }
